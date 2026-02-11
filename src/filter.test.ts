@@ -20,36 +20,90 @@ describe("extractDomain", () => {
 });
 
 describe("scoreDomain", () => {
-  it("returns tier1 for known reputable domains", () => {
+  it("returns score 100 and tier1 for gold-standard domains", () => {
     const result = scoreDomain("reuters.com");
+    expect(result.score).toBe(100);
     expect(result.category).toBe("tier1");
     expect(result.reason).toContain("wire service");
   });
 
-  it("returns tier1 for subdomains of tier1 domains", () => {
+  it("returns score 100 for subdomains of gold-standard domains", () => {
     const result = scoreDomain("edition.cnn.com");
+    expect(result.score).toBe(100);
     expect(result.category).toBe("tier1");
   });
 
-  it("returns tier2 for .edu domains", () => {
+  it("returns score 100 for Boswell regional sources", () => {
+    const nola = scoreDomain("nola.com");
+    expect(nola.score).toBe(100);
+    expect(nola.category).toBe("tier1");
+
+    const bizno = scoreDomain("bizneworleans.com");
+    expect(bizno.score).toBe(100);
+    expect(bizno.category).toBe("tier1");
+
+    const advocate = scoreDomain("theadvocate.com");
+    expect(advocate.score).toBe(100);
+
+    const bizjournals = scoreDomain("bizjournals.com");
+    expect(bizjournals.score).toBe(100);
+
+    const laweekly = scoreDomain("louisianaweekly.com");
+    expect(laweekly.score).toBe(100);
+
+    const illuminator = scoreDomain("louisianailluminator.com");
+    expect(illuminator.score).toBe(100);
+
+    const gambit = scoreDomain("gambitweekly.com");
+    expect(gambit.score).toBe(100);
+  });
+
+  it("returns score 75 for .edu domains", () => {
     const result = scoreDomain("cs.someuniversity.edu");
+    expect(result.score).toBe(75);
     expect(result.category).toBe("tier2");
     expect(result.reason).toContain("Educational");
   });
 
-  it("returns tier2 for .gov domains", () => {
+  it("returns score 80 for .gov domains", () => {
     const result = scoreDomain("data.gov");
-    expect(result.category).toBe("tier2");
+    expect(result.score).toBe(80);
+    expect(result.category).toBe("tier1");
   });
 
-  it("returns tier3 for unknown domains", () => {
+  it("returns score 50 (tier3) for unknown domains", () => {
     const result = scoreDomain("randomsite.xyz");
+    expect(result.score).toBe(50);
     expect(result.category).toBe("tier3");
   });
 
-  it("returns unknown for blocked domains", () => {
+  it("returns score 0 (unknown) for hard-blocked domains", () => {
     const result = scoreDomain("pinterest.com");
+    expect(result.score).toBe(0);
     expect(result.category).toBe("unknown");
+  });
+
+  it("returns low score for soft-blocked domains", () => {
+    const ehow = scoreDomain("ehow.com");
+    expect(ehow.score).toBe(10);
+    expect(ehow.category).toBe("unknown");
+    expect(ehow.reason).toContain("Soft-blocked");
+
+    const blogspot = scoreDomain("myblog.blogspot.com");
+    expect(blogspot.score).toBe(10);
+    expect(blogspot.category).toBe("unknown");
+  });
+
+  it("returns score 55 for .org domains", () => {
+    const result = scoreDomain("somecharity.org");
+    expect(result.score).toBe(55);
+    expect(result.category).toBe("tier3");
+  });
+
+  it("returns score 55 for publication-pattern domains", () => {
+    const result = scoreDomain("cityjournal.info");
+    expect(result.score).toBe(55);
+    expect(result.category).toBe("tier3");
   });
 });
 
@@ -112,34 +166,49 @@ describe("filterSources", () => {
     },
   ];
 
-  it("filters out blocked domains", () => {
-    const { sources } = filterSources(makeSources(), "OpenAI");
+  it("filters out hard-blocked domains", () => {
+    const { sources } = filterSources(makeSources(), "OpenAI", { minScore: 0 });
     const domains = sources.map((s) => extractDomain(s.url));
     expect(domains).not.toContain("pinterest.com");
   });
 
-  it("filters out tier3 when minTier is tier2", () => {
+  it("filters out sources below minScore", () => {
+    const { sources } = filterSources(makeSources(), "OpenAI", { minScore: 60 });
+    // randomsite.xyz has score 50 (neutral baseline) which is below 60
+    const domains = sources.map((s) => extractDomain(s.url));
+    expect(domains).not.toContain("randomsite.xyz");
+  });
+
+  it("includes low-score sources when minScore is low enough", () => {
+    const { sources } = filterSources(makeSources(), "OpenAI", { minScore: 40 });
+    const domains = sources.map((s) => extractDomain(s.url));
+    expect(domains).toContain("randomsite.xyz");
+  });
+
+  it("supports deprecated minTier for backward compatibility", () => {
+    // minTier: "tier2" maps to minScore: 60
     const { sources } = filterSources(makeSources(), "OpenAI", { minTier: "tier2" });
-    const tiers = sources.map((s) => s.reputation.category);
-    expect(tiers).not.toContain("tier3");
+    const domains = sources.map((s) => extractDomain(s.url));
+    // randomsite.xyz is score 50 (<60), should be excluded
+    expect(domains).not.toContain("randomsite.xyz");
+
+    // minTier: "tier3" maps to minScore: 40
+    const { sources: sources2 } = filterSources(makeSources(), "OpenAI", { minTier: "tier3" });
+    const domains2 = sources2.map((s) => extractDomain(s.url));
+    expect(domains2).toContain("randomsite.xyz");
   });
 
-  it("includes tier3 when minTier is tier3", () => {
-    const { sources } = filterSources(makeSources(), "OpenAI", { minTier: "tier3" });
-    const tiers = sources.map((s) => s.reputation.category);
-    expect(tiers).toContain("tier3");
-  });
-
-  it("sorts by tier then relevance", () => {
-    const { sources } = filterSources(makeSources(), "OpenAI", { minTier: "tier3" });
+  it("sorts by score descending then relevance descending", () => {
+    const { sources } = filterSources(makeSources(), "OpenAI", { minScore: 40 });
     expect(sources.length).toBeGreaterThan(0);
-    // First result should be tier1 (reuters)
+    // First result should be highest score (reuters = 100)
+    expect(sources[0].reputation.score).toBe(100);
     expect(sources[0].reputation.category).toBe("tier1");
   });
 
   it("respects allowDomains override", () => {
     const { sources } = filterSources(makeSources(), "OpenAI", {
-      minTier: "tier1",
+      minScore: 80,
       allowDomains: ["randomsite.xyz"],
     });
     const domains = sources.map((s) => extractDomain(s.url));
@@ -148,10 +217,204 @@ describe("filterSources", () => {
 
   it("respects blockDomains override", () => {
     const { sources } = filterSources(makeSources(), "OpenAI", {
-      minTier: "tier3",
+      minScore: 40,
       blockDomains: ["reuters.com"],
     });
     const domains = sources.map((s) => extractDomain(s.url));
     expect(domains).not.toContain("reuters.com");
+  });
+});
+
+describe("cross-reference boosting", () => {
+  it("boosts score when domain appears from multiple providers", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://example-news.com/article1",
+        title: "OpenAI News",
+        snippet: "OpenAI announces new product",
+        provider: "google",
+        searchQuery: "OpenAI",
+        fetchedAt: new Date().toISOString(),
+      },
+      {
+        url: "https://example-news.com/article2",
+        title: "OpenAI Update",
+        snippet: "OpenAI product update",
+        provider: "bing",
+        searchQuery: "OpenAI",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { sources: filtered } = filterSources(sources, "OpenAI", { minScore: 0 });
+    // example-news.com has base score 55 (matches "news" pattern)
+    // + 15 for multi-provider cross-reference = 70
+    expect(filtered.length).toBeGreaterThan(0);
+    expect(filtered[0].reputation.score).toBe(70);
+    expect(filtered[0].reputation.category).toBe("tier2");
+    expect(filtered[0].reputation.reason).toContain("multi-provider");
+  });
+
+  it("boosts score when domain appears across multiple queries", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://example-news.com/article1",
+        title: "OpenAI News",
+        snippet: "OpenAI announces new product",
+        provider: "google",
+        searchQuery: "OpenAI company",
+        fetchedAt: new Date().toISOString(),
+      },
+      {
+        url: "https://example-news.com/article2",
+        title: "OpenAI CEO",
+        snippet: "OpenAI CEO interview",
+        provider: "google",
+        searchQuery: "OpenAI CEO interview",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { sources: filtered } = filterSources(sources, "OpenAI", { minScore: 0 });
+    // example-news.com: base 55 + 10 multi-query = 65
+    expect(filtered.length).toBeGreaterThan(0);
+    expect(filtered[0].reputation.score).toBe(65);
+    expect(filtered[0].reputation.reason).toContain("multi-query");
+  });
+
+  it("stacks provider and query boosts", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://example-news.com/a1",
+        title: "OpenAI News",
+        snippet: "OpenAI product",
+        provider: "google",
+        searchQuery: "OpenAI company",
+        fetchedAt: new Date().toISOString(),
+      },
+      {
+        url: "https://example-news.com/a2",
+        title: "OpenAI Update",
+        snippet: "OpenAI update",
+        provider: "bing",
+        searchQuery: "OpenAI news",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { sources: filtered } = filterSources(sources, "OpenAI", { minScore: 0 });
+    // example-news.com: base 55 + 15 (multi-provider) + 10 (multi-query) = 80
+    expect(filtered[0].reputation.score).toBe(80);
+    expect(filtered[0].reputation.category).toBe("tier1");
+  });
+});
+
+describe("locale boosting", () => {
+  it("boosts domains matching locale keywords", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://nola-business-report.com/article",
+        title: "OpenAI in New Orleans",
+        snippet: "OpenAI opens office in New Orleans",
+        provider: "google",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { sources: filtered } = filterSources(sources, "OpenAI", {
+      minScore: 0,
+      locale: "New Orleans, LA",
+    });
+    // nola-business-report.com: base 50 + 10 locale boost = 60
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].reputation.score).toBe(60);
+    expect(filtered[0].reputation.reason).toContain("locale match");
+  });
+
+  it("expands state abbreviations for locale matching", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://louisiana-tech-news.com/article",
+        title: "OpenAI in Louisiana",
+        snippet: "OpenAI Louisiana operations",
+        provider: "google",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { sources: filtered } = filterSources(sources, "OpenAI", {
+      minScore: 0,
+      locale: "New Orleans, LA",
+    });
+    // louisiana-tech-news.com: base 55 (matches "news" pattern) + 10 locale = 65
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].reputation.score).toBe(65);
+    expect(filtered[0].reputation.reason).toContain("locale match");
+  });
+
+  it("does not boost non-matching domains", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://randomsite.xyz/article",
+        title: "OpenAI info",
+        snippet: "About OpenAI",
+        provider: "google",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { sources: filtered } = filterSources(sources, "OpenAI", {
+      minScore: 0,
+      locale: "New Orleans, LA",
+    });
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].reputation.score).toBe(50);
+  });
+});
+
+describe("tradePubDomains", () => {
+  it("treats trade pub domains as gold-standard", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://specialtrade.pub/article",
+        title: "OpenAI Industry Report",
+        snippet: "OpenAI industry analysis",
+        provider: "google",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    const { sources: filtered } = filterSources(sources, "OpenAI", {
+      minScore: 0,
+      tradePubDomains: ["specialtrade.pub"],
+    });
+
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].reputation.score).toBe(100);
+    expect(filtered[0].reputation.reason).toContain("trade publication override");
+  });
+});
+
+describe("soft-blocked domains", () => {
+  it("gives low score to content farms", () => {
+    const sources: RawSource[] = [
+      {
+        url: "https://www.ehow.com/how-to-openai",
+        title: "How to Use OpenAI",
+        snippet: "Learn about OpenAI",
+        provider: "google",
+        fetchedAt: new Date().toISOString(),
+      },
+    ];
+
+    // With default minScore (40), soft-blocked (score 10) gets filtered
+    const { sources: filtered } = filterSources(sources, "OpenAI");
+    expect(filtered.length).toBe(0);
+
+    // With minScore 0, it comes through but with low score
+    const { sources: filtered2 } = filterSources(sources, "OpenAI", { minScore: 0 });
+    expect(filtered2.length).toBe(1);
+    expect(filtered2[0].reputation.score).toBe(10);
+    expect(filtered2[0].reputation.category).toBe("unknown");
   });
 });

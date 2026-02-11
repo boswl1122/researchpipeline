@@ -8,7 +8,7 @@ function makeCleanedContent(overrides: Partial<CleanedContent> = {}): CleanedCon
     snippet: "A snippet about OpenAI",
     provider: "google",
     fetchedAt: "2024-01-15T10:00:00Z",
-    reputation: { domain: "reuters.com", category: "tier1", reason: "Major wire service" },
+    reputation: { domain: "reuters.com", score: 100, category: "tier1", reason: "Major wire service" },
     relevanceScore: 0.95,
   };
 

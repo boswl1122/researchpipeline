@@ -17,6 +17,7 @@ export function formatDocument(
       title: content.source.title,
       domain: extractDomain(content.source.url),
       reputationTier: content.source.reputation.category,
+      reputationScore: content.source.reputation.score,
     },
     contentType: content.contentType,
     metadata: content.metadata,
@@ -70,7 +71,7 @@ export function renderDocumentAsMarkdown(doc: ResearchDocument): string {
   lines.push(`- **Subject:** ${doc.subject}`);
   lines.push(`- **URL:** ${doc.source.url}`);
   lines.push(`- **Domain:** ${doc.source.domain}`);
-  lines.push(`- **Reputation Tier:** ${doc.source.reputationTier}`);
+  lines.push(`- **Reputation Tier:** ${doc.source.reputationTier} (score: ${doc.source.reputationScore})`);
   lines.push(`- **Content Type:** ${doc.contentType}`);
   lines.push(`- **Document ID:** ${doc.id}`);
   lines.push(`- **Generated At:** ${doc.generatedAt}`);

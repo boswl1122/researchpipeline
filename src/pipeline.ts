@@ -47,7 +47,13 @@ export async function runPipeline(
   // --- Stage 2: Filter ---
   notify("filter", "Filtering sources by reputation and relevance...");
 
-  const filterResult = filterSources(rawSources, query.subject, options.filterOptions);
+  // Merge locale from query into filter options if not already set.
+  const filterOpts = { ...options.filterOptions };
+  if (query.locale && !filterOpts.locale) {
+    filterOpts.locale = query.locale;
+  }
+
+  const filterResult = filterSources(rawSources, query.subject, filterOpts);
   allErrors.push(...filterResult.errors);
 
   notify("filter", `${filterResult.sources.length} sources passed filters`);
