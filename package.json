@@ -7,20 +7,29 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "dev": "ts-node src/index.ts",
+    "server": "ts-node src/server.ts",
+    "server:build": "tsc && node dist/server.js",
     "test": "jest --config jest.config.js",
     "lint": "eslint src/"
   },
-  "keywords": ["research", "pipeline", "web-scraping", "document-processing"],
+  "keywords": [
+    "research",
+    "pipeline",
+    "web-scraping",
+    "document-processing"
+  ],
   "license": "MIT",
   "dependencies": {
     "axios": "^1.7.0",
     "cheerio": "^1.0.0",
     "commander": "^12.1.0",
+    "express": "^5.2.1",
     "robots-parser": "^3.0.1",
     "turndown": "^7.2.0",
     "uuid": "^10.0.0"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/jest": "^29.5.0",
     "@types/node": "^22.0.0",
     "@types/turndown": "^5.0.5",

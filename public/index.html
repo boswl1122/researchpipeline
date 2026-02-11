@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Boswell Research Pipeline</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface-2: #232734;
+      --border: #2e3347;
+      --text: #e1e4ed;
+      --text-muted: #8b90a0;
+      --accent: #6c8cff;
+      --accent-dim: #4a62b3;
+      --green: #4ade80;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --radius: 8px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+
+    header .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: var(--accent-dim);
+      color: #c9d5ff;
+      font-weight: 500;
+    }
+
+    /* ---- Form ---- */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .form-row.two-col { grid-template-columns: 1fr 1fr; }
+    .form-row.three-col { grid-template-columns: 1fr 1fr 1fr; }
+
+    @media (max-width: 640px) {
+      .form-row.two-col, .form-row.three-col { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    textarea { resize: vertical; min-height: 60px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 24px;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+
+    /* ---- Progress ---- */
+    .progress-section {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .progress-section.active { display: block; }
+
+    .progress-section h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .pipeline-stages {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 640px) {
+      .pipeline-stages { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stage-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      text-align: center;
+      transition: border-color 0.3s, background 0.3s;
+    }
+
+    .stage-card.active {
+      border-color: var(--accent);
+      background: rgba(108, 140, 255, 0.08);
+    }
+
+    .stage-card.done {
+      border-color: var(--green);
+      background: rgba(74, 222, 128, 0.06);
+    }
+
+    .stage-card .stage-icon {
+      font-size: 20px;
+      margin-bottom: 4px;
+    }
+
+    .stage-card .stage-name {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+
+    .stage-card.active .stage-name { color: var(--accent); }
+    .stage-card.done .stage-name { color: var(--green); }
+
+    .stage-card .stage-detail {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      min-height: 16px;
+    }
+
+    .log-stream {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      max-height: 160px;
+      overflow-y: auto;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .log-line { color: var(--text-muted); }
+    .log-line .log-tag {
+      display: inline-block;
+      min-width: 56px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .log-tag.fetch { color: var(--accent); }
+    .log-tag.filter { color: var(--yellow); }
+    .log-tag.clean { color: #c084fc; }
+    .log-tag.format { color: var(--green); }
+
+    /* ---- Summary ---- */
+    .summary-section {
+      display: none;
+      margin-bottom: 24px;
+    }
+
+    .summary-section.active { display: block; }
+
+    .summary-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+
+    .summary-banner h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .stats-grid {
+      display: flex;
+      gap: 32px;
+      flex-wrap: wrap;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* ---- Errors ---- */
+    .errors-section {
+      background: rgba(248, 113, 113, 0.06);
+      border: 1px solid rgba(248, 113, 113, 0.2);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+
+    .errors-section h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--red);
+      margin-bottom: 8px;
+    }
+
+    .error-item {
+      font-size: 12px;
+      font-family: monospace;
+      color: var(--text-muted);
+      padding: 2px 0;
+    }
+
+    .error-item .err-stage {
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    /* ---- Results ---- */
+    .results-section {
+      display: none;
+    }
+
+    .results-section.active { display: block; }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .results-header h2 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .view-toggle {
+      display: flex;
+      gap: 4px;
+      background: var(--surface-2);
+      padding: 3px;
+      border-radius: var(--radius);
+    }
+
+    .view-toggle button {
+      padding: 5px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .view-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ---- Document Cards ---- */
+    .doc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .doc-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 16px 20px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+
+    .doc-header:hover { background: var(--surface-2); }
+
+    .doc-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .doc-meta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .doc-meta .tag {
+      padding: 1px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .tag.tier1 { background: rgba(74, 222, 128, 0.12); color: var(--green); }
+    .tag.tier2 { background: rgba(108, 140, 255, 0.12); color: var(--accent); }
+    .tag.tier3 { background: rgba(251, 191, 36, 0.12); color: var(--yellow); }
+
+    .doc-toggle {
+      color: var(--text-muted);
+      font-size: 18px;
+      flex-shrink: 0;
+      margin-left: 12px;
+      margin-top: 2px;
+      transition: transform 0.2s;
+    }
+
+    .doc-card.expanded .doc-toggle { transform: rotate(180deg); }
+
+    .doc-body {
+      display: none;
+      padding: 0 20px 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .doc-card.expanded .doc-body { display: block; }
+
+    .doc-body-content {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text);
+      max-height: 500px;
+      overflow-y: auto;
+      padding-top: 16px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .doc-body-content h1,
+    .doc-body-content h2,
+    .doc-body-content h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 16px 0 8px;
+    }
+
+    .doc-source-link {
+      display: inline-block;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .doc-source-link:hover { text-decoration: underline; }
+
+    /* ---- JSON View ---- */
+    .json-view {
+      display: none;
+    }
+
+    .json-view.active { display: block; }
+
+    .json-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      max-height: 600px;
+      overflow: auto;
+      white-space: pre;
+      color: var(--text-muted);
+    }
+
+    /* ---- Spinner ---- */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Boswell Research Pipeline</h1>
+      <span class="badge">v1.0</span>
+    </header>
+
+    <!-- Search Form -->
+    <div class="form-card" id="formCard">
+      <div class="form-row">
+        <div>
+          <label for="subject">Research Subject</label>
+          <input type="text" id="subject" placeholder="e.g. Elon Musk, OpenAI, Stripe" autofocus>
+        </div>
+      </div>
+
+      <div class="form-row three-col">
+        <div>
+          <label for="subjectType">Type</label>
+          <select id="subjectType">
+            <option value="auto">Auto-detect</option>
+            <option value="person">Person</option>
+            <option value="company">Company</option>
+          </select>
+        </div>
+        <div>
+          <label for="maxSources">Max Sources</label>
+          <input type="number" id="maxSources" value="30" min="1" max="100">
+        </div>
+        <div>
+          <label for="concurrency">Concurrency</label>
+          <input type="number" id="concurrency" value="5" min="1" max="20">
+        </div>
+      </div>
+
+      <div class="form-row two-col">
+        <div>
+          <label for="minTier">Min Reputation Tier</label>
+          <select id="minTier">
+            <option value="tier1">Tier 1 only (most reputable)</option>
+            <option value="tier2" selected>Tier 1 + 2 (recommended)</option>
+            <option value="tier3">All tiers</option>
+          </select>
+        </div>
+        <div>
+          <label for="minRelevance">Min Relevance Score (0-1)</label>
+          <input type="number" id="minRelevance" value="0.3" min="0" max="1" step="0.1">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="urls">Specific URLs (optional, one per line — skips search)</label>
+          <textarea id="urls" placeholder="https://example.com/article&#10;https://another.com/page"></textarea>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="runBtn" onclick="startResearch()">
+        Run Pipeline
+      </button>
+    </div>
+
+    <!-- Pipeline Progress -->
+    <div class="progress-section" id="progressSection">
+      <h2><span class="spinner"></span>&nbsp; Pipeline Running</h2>
+
+      <div class="pipeline-stages">
+        <div class="stage-card" id="stage-fetch">
+          <div class="stage-name">Fetch</div>
+          <div class="stage-detail" id="stage-fetch-detail">Waiting...</div>
+        </div>
+        <div class="stage-card" id="stage-filter">
+          <div class="stage-name">Filter</div>
+          <div class="stage-detail" id="stage-filter-detail">Waiting...</div>
+        </div>
+        <div class="stage-card" id="stage-clean">
+          <div class="stage-name">Clean</div>
+          <div class="stage-detail" id="stage-clean-detail">Waiting...</div>
+        </div>
+        <div class="stage-card" id="stage-format">
+          <div class="stage-name">Format</div>
+          <div class="stage-detail" id="stage-format-detail">Waiting...</div>
+        </div>
+      </div>
+
+      <div class="log-stream" id="logStream"></div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-section" id="summarySection">
+      <div class="summary-banner">
+        <h2>Pipeline Complete</h2>
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+      <div id="errorsContainer"></div>
+    </div>
+
+    <!-- Results -->
+    <div class="results-section" id="resultsSection">
+      <div class="results-header">
+        <h2>Research Documents</h2>
+        <div class="view-toggle">
+          <button class="active" onclick="setView('cards')">Cards</button>
+          <button onclick="setView('json')">JSON</button>
+        </div>
+      </div>
+
+      <div id="cardsView"></div>
+      <div class="json-view" id="jsonView">
+        <div class="json-block" id="jsonBlock"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentResult = null;
+
+    async function startResearch() {
+      const subject = document.getElementById('subject').value.trim();
+      if (!subject) {
+        document.getElementById('subject').focus();
+        return;
+      }
+
+      // Gather form values.
+      const body = {
+        subject,
+        subjectType: document.getElementById('subjectType').value,
+        maxSources: parseInt(document.getElementById('maxSources').value, 10),
+        minTier: document.getElementById('minTier').value,
+        minRelevance: parseFloat(document.getElementById('minRelevance').value),
+        concurrency: parseInt(document.getElementById('concurrency').value, 10),
+      };
+
+      // Parse optional URLs.
+      const urlsText = document.getElementById('urls').value.trim();
+      if (urlsText) {
+        body.urls = urlsText.split('\n').map(u => u.trim()).filter(Boolean);
+      }
+
+      // UI: disable form, show progress.
+      document.getElementById('runBtn').disabled = true;
+      document.getElementById('runBtn').innerHTML = '<span class="spinner"></span> Running...';
+      resetProgress();
+      document.getElementById('progressSection').classList.add('active');
+      document.getElementById('summarySection').classList.remove('active');
+      document.getElementById('resultsSection').classList.remove('active');
+
+      try {
+        // Start the job.
+        const res = await fetch('/api/research', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+        const { jobId } = await res.json();
+
+        // Open SSE stream.
+        const evtSource = new EventSource(`/api/research/${jobId}/events`);
+
+        evtSource.onmessage = (e) => {
+          const data = JSON.parse(e.data);
+
+          if (data.type === 'progress') {
+            addLogLine(data.stage, data.message);
+            updateStageCard(data.stage, data.message);
+          } else if (data.type === 'complete') {
+            evtSource.close();
+            currentResult = data.result;
+            showResults(data.result);
+          } else if (data.type === 'error') {
+            evtSource.close();
+            addLogLine('error', data.error);
+            enableForm();
+          }
+        };
+
+        evtSource.onerror = () => {
+          evtSource.close();
+          // Fallback: poll for final result.
+          setTimeout(() => pollResult(jobId), 1000);
+        };
+      } catch (err) {
+        addLogLine('error', 'Failed to start pipeline: ' + err.message);
+        enableForm();
+      }
+    }
+
+    async function pollResult(jobId) {
+      try {
+        const res = await fetch(`/api/research/${jobId}`);
+        const job = await res.json();
+
+        if (job.status === 'completed') {
+          currentResult = job.result;
+          showResults(job.result);
+        } else if (job.status === 'failed') {
+          addLogLine('error', job.error || 'Pipeline failed');
+          enableForm();
+        } else {
+          // Still running — replay events and try again.
+          for (const evt of job.events) {
+            addLogLine(evt.stage, evt.message);
+            updateStageCard(evt.stage, evt.message);
+          }
+          setTimeout(() => pollResult(jobId), 2000);
+        }
+      } catch {
+        enableForm();
+      }
+    }
+
+    function resetProgress() {
+      document.getElementById('logStream').innerHTML = '';
+      ['fetch', 'filter', 'clean', 'format'].forEach(s => {
+        const card = document.getElementById(`stage-${s}`);
+        card.classList.remove('active', 'done');
+        document.getElementById(`stage-${s}-detail`).textContent = 'Waiting...';
+      });
+    }
+
+    const stageOrder = ['fetch', 'filter', 'clean', 'format'];
+    const lastStageMessage = {};
+
+    function updateStageCard(stage, message) {
+      lastStageMessage[stage] = message;
+      const card = document.getElementById(`stage-${stage}`);
+      if (!card) return;
+
+      card.classList.add('active');
+      document.getElementById(`stage-${stage}-detail`).textContent = message;
+
+      // Mark previous stages as done.
+      const idx = stageOrder.indexOf(stage);
+      for (let i = 0; i < idx; i++) {
+        const prev = document.getElementById(`stage-${stageOrder[i]}`);
+        prev.classList.remove('active');
+        prev.classList.add('done');
+      }
+    }
+
+    function addLogLine(stage, message) {
+      const stream = document.getElementById('logStream');
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.innerHTML = `<span class="log-tag ${stage}">[${stage.toUpperCase()}]</span> ${escapeHtml(message)}`;
+      stream.appendChild(line);
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function showResults(result) {
+      // Mark all stages as done.
+      stageOrder.forEach(s => {
+        const card = document.getElementById(`stage-${s}`);
+        card.classList.remove('active');
+        card.classList.add('done');
+      });
+
+      // Summary.
+      const summary = document.getElementById('summarySection');
+      summary.classList.add('active');
+
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat">
+          <span class="stat-value">${result.totalSourcesFetched}</span>
+          <span class="stat-label">Sources fetched</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">${result.totalSourcesAfterFilter}</span>
+          <span class="stat-label">After filtering</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">${result.totalDocumentsProduced}</span>
+          <span class="stat-label">Documents produced</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">${result.errors.length}</span>
+          <span class="stat-label">Warnings/errors</span>
+        </div>
+      `;
+
+      // Errors.
+      const errContainer = document.getElementById('errorsContainer');
+      errContainer.innerHTML = '';
+      if (result.errors.length > 0) {
+        const section = document.createElement('div');
+        section.className = 'errors-section';
+        section.innerHTML = `<h3>Warnings &amp; Errors (${result.errors.length})</h3>`;
+        const shown = result.errors.slice(0, 20);
+        for (const err of shown) {
+          const item = document.createElement('div');
+          item.className = 'error-item';
+          item.innerHTML = `<span class="err-stage">[${err.stage}]</span> ${escapeHtml(err.message)}`;
+          section.appendChild(item);
+        }
+        if (result.errors.length > 20) {
+          const more = document.createElement('div');
+          more.className = 'error-item';
+          more.textContent = `... and ${result.errors.length - 20} more`;
+          section.appendChild(more);
+        }
+        errContainer.appendChild(section);
+      }
+
+      // Render document cards.
+      renderCards(result.documents);
+
+      // Render JSON view.
+      document.getElementById('jsonBlock').textContent = JSON.stringify(result, null, 2);
+
+      document.getElementById('resultsSection').classList.add('active');
+      enableForm();
+    }
+
+    function renderCards(documents) {
+      const container = document.getElementById('cardsView');
+      container.innerHTML = '';
+
+      if (documents.length === 0) {
+        container.innerHTML = '<p style="color: var(--text-muted); padding: 20px;">No documents produced. Try adjusting filters or search terms.</p>';
+        return;
+      }
+
+      for (const doc of documents) {
+        const card = document.createElement('div');
+        card.className = 'doc-card';
+
+        const tierClass = doc.source.reputationTier || 'tier3';
+
+        card.innerHTML = `
+          <div class="doc-header" onclick="this.parentElement.classList.toggle('expanded')">
+            <div>
+              <div class="doc-title">${escapeHtml(doc.source.title)}</div>
+              <div class="doc-meta">
+                <span class="tag ${tierClass}">${tierClass.toUpperCase()}</span>
+                <span>${escapeHtml(doc.source.domain)}</span>
+                <span>${doc.contentType}</span>
+                <span>${doc.metadata.wordCount} words</span>
+                ${doc.metadata.author ? `<span>by ${escapeHtml(doc.metadata.author)}</span>` : ''}
+              </div>
+            </div>
+            <span class="doc-toggle">&#x25BC;</span>
+          </div>
+          <div class="doc-body">
+            <div class="doc-body-content">${escapeHtml(doc.body)}</div>
+            <a class="doc-source-link" href="${escapeHtml(doc.source.url)}" target="_blank" rel="noopener noreferrer">
+              View original source &#x2192;
+            </a>
+          </div>
+        `;
+
+        container.appendChild(card);
+      }
+    }
+
+    function setView(view) {
+      const btns = document.querySelectorAll('.view-toggle button');
+      btns.forEach(b => b.classList.remove('active'));
+
+      if (view === 'cards') {
+        btns[0].classList.add('active');
+        document.getElementById('cardsView').style.display = '';
+        document.getElementById('jsonView').classList.remove('active');
+      } else {
+        btns[1].classList.add('active');
+        document.getElementById('cardsView').style.display = 'none';
+        document.getElementById('jsonView').classList.add('active');
+      }
+    }
+
+    function enableForm() {
+      const btn = document.getElementById('runBtn');
+      btn.disabled = false;
+      btn.innerHTML = 'Run Pipeline';
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Submit on Enter in the subject field.
+    document.getElementById('subject').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') startResearch();
+    });
+  </script>
+</body>
+</html>
