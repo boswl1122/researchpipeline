@@ -1,0 +1,33 @@
+{
+  "name": "boswell-research-pipeline",
+  "version": "1.0.0",
+  "description": "Research pipeline that fetches, filters, cleans, and formats sources about a company or person",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node src/index.ts",
+    "test": "jest --config jest.config.js",
+    "lint": "eslint src/"
+  },
+  "keywords": ["research", "pipeline", "web-scraping", "document-processing"],
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.7.0",
+    "cheerio": "^1.0.0",
+    "commander": "^12.1.0",
+    "robots-parser": "^3.0.1",
+    "turndown": "^7.2.0",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.0",
+    "@types/node": "^22.0.0",
+    "@types/turndown": "^5.0.5",
+    "@types/uuid": "^10.0.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.5.0"
+  }
+}
