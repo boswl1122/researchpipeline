@@ -66,6 +66,7 @@ async function scrapeGoogleResults(
         title,
         snippet: snippet || "",
         provider: "google",
+        searchQuery: searchTerm,
         fetchedAt: new Date().toISOString(),
       });
     }
@@ -101,6 +102,7 @@ async function scrapeBingResults(
         title,
         snippet: snippet || "",
         provider: "bing",
+        searchQuery: searchTerm,
         fetchedAt: new Date().toISOString(),
       });
     }

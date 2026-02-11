@@ -6,6 +6,8 @@ export interface ResearchQuery {
   subjectType?: "person" | "company" | "auto";
   /** Maximum number of sources to fetch before filtering. */
   maxSources?: number;
+  /** Optional locale hint (e.g. "New Orleans, LA") to boost regional sources. */
+  locale?: string;
 }
 
 /** A raw source discovered during the fetch stage. */
@@ -15,14 +17,19 @@ export interface RawSource {
   snippet: string;
   /** The search engine or provider that returned this result. */
   provider: string;
+  /** The search query that produced this result (used for cross-reference scoring). */
+  searchQuery?: string;
   fetchedAt: string;
 }
 
 /** Metadata extracted about a source's domain reputation. */
 export interface DomainReputation {
   domain: string;
+  /** Dynamic reputation score (0–100). */
+  score: number;
+  /** Derived category label for backward compatibility. */
   category: "tier1" | "tier2" | "tier3" | "unknown";
-  /** Human-readable reason for the tier assignment. */
+  /** Human-readable reason for the score assignment. */
   reason: string;
 }
 
@@ -63,6 +70,7 @@ export interface ResearchDocument {
     title: string;
     domain: string;
     reputationTier: string;
+    reputationScore: number;
   };
   contentType: ContentType;
   metadata: ContentMetadata;
